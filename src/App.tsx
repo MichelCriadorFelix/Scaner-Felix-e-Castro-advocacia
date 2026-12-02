@@ -3598,7 +3598,12 @@ export default function ScannerJuridico() {
           let blob = await fetchItemBlob(doc, supabase);
           totalOriginalSize += blob.size;
           
-          let entryName = doc.name || `Documento_${doc.id || i}`;
+          // Barra no nome (ex.: datas "01/08/2026") vira PASTA dentro do ZIP; troca por hífen, junto com os outros
+          // caracteres que o Windows não aceita em nome de arquivo. Só no arquivo baixado: o nome no app não muda.
+          let entryName = String(doc.name || `Documento_${doc.id || i}`)
+            .replace(/\s*[\\/]+\s*/g, '-')
+            .replace(/[:*?"<>|]/g, '-')
+            .trim();
           
           // Identificar tipo
           const isPdf = doc.type === 'application/pdf' || (blob && blob.type === 'application/pdf') || entryName.toLowerCase().endsWith('.pdf');
