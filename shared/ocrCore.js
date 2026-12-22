@@ -4,16 +4,16 @@
 
 // ── Modelos ──────────────────────────────────────────────────────────────────────────────
 export const GEMINI_MODEL_OPTIONS = [
-  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (grátis, recomendado hoje)" },
-  { value: "gemini-3.6-flash", label: "Gemini 3.6 Flash (estável, grátis)" },
-  { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (novo, grátis, o mais promissor)" },
-  { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash (sai do ar em 01/12/2026)" },
+  { value: "gemini-helium", label: "Gemini Helium (padrão, grátis)" },
+  { value: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite" },
+  { value: "gemini-3.6-flash", label: "Gemini 3.6 Flash" },
+  { value: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   { value: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite" },
   { value: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
   { value: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
 ];
 export const PAID_ONLY_MODELS = ["gemini-4-argon", "gemini-4-carbon"];
-export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = "gemini-helium";
 
 // O 2.5 Flash tem desligamento anunciado para 01/12/2026 (o Google passa a mandar os pedidos dele pra 3.5 Flash-Lite).
 // Quem ainda tem o 2.5 escolhido passa sozinho pra 3.5 Flash-Lite a partir dessa data, sem precisar mexer em nada.
@@ -32,6 +32,8 @@ export function resolveModel(model, nowMs = Date.now()) {
 // Gemini 3.6 Flash (doc. oficial): níveis minimal/low/medium/high (padrão medium); temperature/top_p/top_k são
 // OBSOLETOS e ignorados (já não os enviamos nos 3.x). Mais raciocínio melhora OCR mas custa ~4x em tempo e tokens.
 export const MODEL_PROFILES = {
+  // Helium (padrão do app): raciocínio TRAVADO no médio (decisão do Michel) em qualquer chamada, inclusive manuscrito.
+  "gemini-helium": { thinkingNormal: "medium", thinkingHard: "medium", lockedThinking: "medium", hardExtraReads: false },
   "gemini-4-hydrogen": { thinkingNormal: "medium", thinkingHard: "high", hardExtraReads: false },
   "gemini-3.6-flash": { thinkingNormal: "low", thinkingHard: "high", hardExtraReads: false },
 };
@@ -54,13 +56,15 @@ export function buildModelCascade(selected, fallback = false) {
 // Gemini 3.x: a Google recomenda MANTER a temperatura padrão (1.0) — valores baixos podem causar
 // loop e degradação. Só a geração anterior (2.5) segue com temperatura baixa.
 export function temperatureConfigFor(model, desired) {
-  return /^gemini-[34]/.test(model) ? {} : { temperature: desired };
+  return /^gemini-([34]|helium)/.test(model) ? {} : { temperature: desired };
 }
 
 // Os Flash-Lite (3.1/3.5) e toda a linha 3.x aceitam "thinkingLevel". O 2.5-flash NÃO aceita (400
 // "Thinking level is not supported for this model"): usa thinkingBudget em tokens.
 // "low" (páginas normais) = 1024; "medium" = dinâmico (-1); "high" = 12288 (teto do 2.5 é 24576).
 export function getThinkingConfigForModel(model, level, budgetOverride) {
+  const locked = getModelProfile(model).lockedThinking;
+  if (locked) return { thinkingLevel: locked };
   if (/^gemini-2\.5/.test(model)) {
     if (level === "high" && budgetOverride) return { thinkingBudget: Math.max(1024, Math.min(24576, Math.floor(budgetOverride))) };
     return { thinkingBudget: level === "high" ? 12288 : -1 };

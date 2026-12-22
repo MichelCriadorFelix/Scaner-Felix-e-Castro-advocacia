@@ -35,6 +35,11 @@ export const MODEL_OPTIONS = [
 
 export function getSelectedGeminiModel(): string {
   try {
+    // Novo padrão (Helium, 12/2026): a escolha salva antes é descartada uma única vez; depois, o seletor manda.
+    if (!localStorage.getItem('lexscan_default_helium')) {
+      localStorage.removeItem('lexscan_selected_model');
+      localStorage.setItem('lexscan_default_helium', '1');
+    }
     const stored = localStorage.getItem('lexscan_selected_model');
     if (stored && MODEL_OPTIONS.some(m => m.value === stored)) return stored;
   } catch (e) {}

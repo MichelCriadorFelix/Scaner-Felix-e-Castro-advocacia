@@ -3,7 +3,7 @@
 import { authenticate } from './_lib/auth.js';
 import { KeyPool, loadServerKeys } from './_lib/pool.js';
 import { OcrEngine } from './_lib/engine.js';
-import { GEMINI_MODEL_OPTIONS, DEFAULT_GEMINI_MODEL, PAID_ONLY_MODELS, resolveModel, buildModelCascade, temperatureConfigFor, getThinkingConfigForModel } from '../shared/ocrCore.js';
+import { GEMINI_MODEL_OPTIONS, DEFAULT_GEMINI_MODEL, PAID_ONLY_MODELS, resolveModel, getModelProfile, buildModelCascade, temperatureConfigFor, getThinkingConfigForModel } from '../shared/ocrCore.js';
 
 export const config = {
   maxDuration: 120,
@@ -47,7 +47,7 @@ export default async function handler(req, res) {
           ...(typeof systemInstruction === 'string' && systemInstruction ? { systemInstruction } : {}),
           ...temperatureConfigFor(model, typeof temperature === 'number' ? temperature : 0.1),
           ...(maxOutputTokens ? { maxOutputTokens: Math.min(65536, Number(maxOutputTokens)) } : {}),
-          ...(level ? { thinkingConfig: getThinkingConfigForModel(model, level) } : {}),
+          ...(level || getModelProfile(model).lockedThinking ? { thinkingConfig: getThinkingConfigForModel(model, level) } : {}),
           ...(json ? { responseMimeType: 'application/json' } : {}),
           safetySettings: [
             { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
